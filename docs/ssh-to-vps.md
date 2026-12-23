@@ -3,65 +3,83 @@ sidebar_position: 1
 slug: /
 ---
 
-# SSH vào VPS
+# Thiết lập login bằng SSH Key
 
-- Câu lệnh để SSH vào VPS bằng Private Key (khuyến nghị):
+## Thiết lập SSH Key
 
-```bash
-ssh -i [PATH_TO_PRIVATE_KEY] [USERNAME]@[VPS_IP]
+- Ở máy laptop, vào git bash chạy:
+
+```Shell
+cd ~/.ssh && ssh-keygen -t ed25519 -C "vpssieutoc"
+
+# 👉 Enter file in which to save the key (/c/Users/MINH CHI/.ssh/id_ed25519): id_ed25519_vpssieutoc
 ```
 
-- Ví dụ:
+💡 Lệnh trên sẽ tạo ra 2 file: `id_ed25519_vpssieutoc.pub` (**Public Key**) và `id_ed25519_vpssieutoc` (**Private key**)
 
-```bash
-ssh -i ~/.ssh/id_rsa newuser@10.25.68.23
+- Tiếp theo, ta sẽ thêm public key vào VPS bằng lệnh:
+
+```Shell
+ssh-copy-id -i ~/.ssh/id_ed25519_vpssieutoc.pub root@[IP_VPS]
 ```
 
-## Sự khác biệt giữa PPK và PEM
+- Bây giờ, ta sẽ thiết lập SSH config ở máy tính ta, mục đích là để login vào VPS bằng SSH Key một cách ngắn gọn. Mở file `~/.ssh/config` và thêm nội dung sau vào cuối file:
 
-| Tính năng                  | Save Private Key (PPK)     | Export OpenSSH Key (PEM)                |
-| -------------------------- | -------------------------- | --------------------------------------- |
-| **Định dạng**              | `.ppk` (PuTTY Format)      | `.pem` hoặc không có đuôi (OpenSSH)     |
-| **Dùng cho hệ điều hành**  | Windows (PuTTY, Pageant)   | Linux/macOS (OpenSSH, SSH client)       |
-| **Dùng với `ssh -i`**      | ❌ Không (Cần chuyển đổi)  | ✅ Có thể dùng trực tiếp                |
-| **Mã hóa passphrase**      | Hỗ trợ                     | Hỗ trợ                                  |
-| **Chuyển đổi được không?** | ✅ Có thể đổi sang OpenSSH | ✅ Có thể đổi sang `.ppk` bằng PuTTYgen |
-
-**💡 Khi nào nên dùng cái nào?**
-
-- **Dùng Windows, kết nối qua PuTTY?** → **Dùng "Save private key" (`.ppk`).**
-- **Dùng Linux/macOS, SSH bằng terminal?** → **Dùng "Export OpenSSH Key" (`.pem`).**
-- **Dùng trên Windows nhưng muốn kết nối với OpenSSH?** → **Dùng "Export OpenSSH Key" và dùng `ssh -i` trong PowerShell hoặc Git Bash.**
-
-🔁 3. **Chuyển đổi giữa các định dạng**
-
-- **Từ PPK ➜ PEM**:
-  - Mở PuTTYgen ➜ Load file `.ppk` ➜ "Conversions" ➜ "Export OpenSSH key".
-- **Từ PEM ➜ PPK**:
-  - Mở PuTTYgen ➜ Load file `.pem` ➜ "Save private key".
-
-## Cách ngăn chặn SSH vào VPS bằng password, chỉ được SSH vào bằng private key
-
-- Vào file `/etc/ssh/sshd_config` và các **file inclucde** (nếu có):
-
-```bash
-nano /etc/ssh/sshd_config
+```
+Host vpssieutoc
+HostName YOUR_VPS_IP
+User root
+IdentityFile ~/.ssh/id_ed25519_vpssieutoc
+IdentitiesOnly yes
 ```
 
-và chỉnh lại (hoặc thêm) các trường sau:
+✅ Bây giờ ta chỉ cần login bằng vào VPS bằng lệnh: `ssh root@vpssieutoc`
 
-```text
-PermitRootLogin no
-PubkeyAuthentication yes
-PermitEmptyPasswords no
-ChallengeResponseAuthentication no
-UsePAM yes
+## Tắt đăng nhập bằng mật khẩu vào VPS
+
+- Trên nhiều bản Ubuntu (22.04/24.04 trở lên), file `sshd_config` có dòng `Include /etc/ssh/sshd_config.d/*.conf` ở đầu. OpenSSH sẽ **ưu tiên giá trị đầu tiên nó đọc được** , nên nếu có file con đặt `PasswordAuthentication yes`, nó có thể ghi đè thiết lập `no` trong file chính.
+- Kiểm tra thư mục này:
+
+```Shell
+ls /etc/ssh/sshd_config.d/
+grep -R "PasswordAuthentication" /etc/ssh/sshd_config.d/
+```
+
+- Nếu thấy file như `50-cloud-init.conf` đang đặt `PasswordAuthentication yes`, hãy tạo một file mới có số thứ tự nhỏ hơn (ví dụ `00-security.conf`) và đặt:
+
+```Shell
+sudo nano /etc/ssh/sshd_config.d/00-security.conf
+```
+
+- Paste nội dung sau vào và lưu lại (`Ctrl + O` → `Enter` → `Ctrl + X`):
+
+```
 PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+PermitRootLogin prohibit-password
 ```
 
-- Sau đó restart lại SSH:
+👉 File có số nhỏ hơn sẽ được đọc trước và có hiệu lực.
 
-```bash
-systemctl restart ssh
-systemctl restart sshd
+- Kiểm tra cú pháp và khởi động lại SSH:
+
+```Shell
+sudo sshd -t
+
+# Không có output nghĩa là cấu hình hợp lệ.
 ```
+
+- Sau đó khởi động lại dịch vụ SSH:
+
+```Shell
+sudo systemctl restart ssh
+```
+
+- Thử đăng nhập bằng mật khẩu (nếu muốn chắc chắn):
+
+```Shell
+ssh -o PreferredAuthentications=password root@[IP_VPS]
+```
+
+→ Phải bị từ chối với thông báo `Permission denied (publickey)`.
