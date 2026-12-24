@@ -48,10 +48,16 @@ passwd ndmq0310
 
 :::
 
-**Bước 1: Tạo cặp public/private key ở máy tính cá nhân của ta trước**
+**Bước 1: Tạo thư mục `.ssh` trước nếu chưa có**
+
+```Shell
+mkdir -p /home/ndmq0310/.ssh
+```
+
+**Bước 2: Tạo cặp public/private key ở máy tính cá nhân của ta trước**
 
 ```bash
-ssh-keygen -t rsa -b 2048 -f "/c/Users/MINH CHI/Downloads/ndmq0310_VPS_SSH_Key"
+ssh-keygen -t ed25519 -f "/c/Users/MINH CHI/Downloads/ndmq0310_VPS_SSH_Key"
 ```
 
 :::note[Chú ý]
@@ -61,7 +67,7 @@ ssh-keygen -t rsa -b 2048 -f "/c/Users/MINH CHI/Downloads/ndmq0310_VPS_SSH_Key"
 
 :::
 
-**Bước 2: Thêm public key vào VPS ứng với user ndmq0310**
+**Bước 3: Thêm public key vào VPS ứng với user ndmq0310**
 
 - Sau khi tạo xong cặp public/private key, ta sẽ thấy có file đuôi `.pub`, thực hiện copy nội dung file đó vào VPS như sau:
 
@@ -69,7 +75,7 @@ ssh-keygen -t rsa -b 2048 -f "/c/Users/MINH CHI/Downloads/ndmq0310_VPS_SSH_Key"
 echo "[NỘI DUNG PUBLIC KEY]" >> /home/ndmq0310/.ssh/authorized_keys
 ```
 
-**Bước 3: Gán quyền đọc, ghi, thực thi trên folder .ssh cho user (nếu cần)**
+**Bước 4: Gán quyền đọc, ghi, thực thi trên folder .ssh cho user (nếu cần)**
 
 ```bash
 chmod 600 /home/ndmq0310/.ssh/authorized_keys
